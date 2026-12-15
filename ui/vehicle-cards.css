@@ -137,3 +137,6 @@
 :host([data-card-surface="cargpt"]) .vc-seller{height:24px;padding-block:0}
 :host([data-card-surface="cargpt"]) .vc-seller img{width:auto;height:24px}
 :host([data-card-surface="cargpt"]) .vc-india-mobile .vc-seller img[data-figma-node]{height:24px}
+:host([data-card-surface="cargpt"]) .vc-card .vc-emi{text-decoration:none}
+:host([data-card-surface="cargpt"]) .vc-card .vc-data-badge{padding-inline:var(--spacing-4)!important}
+:host([data-card-surface="cargpt"]) .cca-car-detail{justify-content:flex-start;gap:var(--spacing-2)}

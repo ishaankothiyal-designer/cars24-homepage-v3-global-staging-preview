@@ -63,6 +63,7 @@ export function mountCarGPT(root,{session,bridge}) {
  let voiceSettingsPanel=null;
  let snapshot=session.snapshot(),lastMarkup='',firstPaint=true,destroyed=false,date='',slot='',voiceMode=bridge.entryMode==='voice'||(snapshot.outputMode!=='text'&&!bridge.textEntry&&!snapshot.searchContext),conversationScroll=0,queuedQuery=String(bridge.initialQuery||''),photoViewer=null,viewerOpening=false,viewerRevision=0;const messageTimes=new Map(),galleryStates={get:key=>session.getGalleryState(key),set:(key,value)=>session.setGalleryState(key,value)};
  let comparisonDisposers=[],comparisonPage=null,comparisonInput='pointer';
+ const comparisonWidgets=new Map();
  const revealedComparisons=new Set(snapshot.messages.filter(turn=>turn.kind==='comparison').map(turn=>String(turn.id)));
  const presentedResults=presentedResultsBySession.get(session)||new Set();
  presentedResultsBySession.set(session,presentedResults);
@@ -85,7 +86,15 @@ export function mountCarGPT(root,{session,bridge}) {
  }
  const markComparisonInput=event=>{comparisonInput=event.type==='keydown'||event.detail===0?'keyboard':'pointer';};
  view.addEventListener('keydown',markComparisonInput,true);view.addEventListener('click',markComparisonInput,true);
- const clearComparisons=()=>{comparisonDisposers.forEach(dispose=>dispose());comparisonDisposers=[];};
+ const clearComparisons=(retainId)=>{
+  comparisonDisposers.forEach(dispose=>dispose());
+  comparisonDisposers=[];
+  for(const [id,widget] of comparisonWidgets){
+   if(id===retainId)continue;
+   widget.dispose();
+   comparisonWidgets.delete(id);
+  }
+ };
  const composer=view.querySelector('.cargpt-composer'),input=composer.querySelector('input'),send=composer.querySelector('.cargpt-send');
  const welcome=()=>`<div class="cargpt-welcome">${identity()}<p>${introduction}</p>${prompts()}</div>`;
  let serviceSelection=null;
@@ -118,15 +127,41 @@ export function mountCarGPT(root,{session,bridge}) {
  function resultCards(group,key,showLabel){
   const cars=(group.carIds||[]).map(lookup).filter(Boolean);
   return `${showLabel&&group.resultLabel?`<p class="cargpt-response">${e(group.resultLabel)}</p>`:''}${group.kind==='alternatives'?'<p class="cargpt-response">Nearby alternatives · differ from your request</p>':''}<div class="cargpt-recommendations" data-c3-rail="${e(key)}" role="region" tabindex="0" aria-label="${e(showLabel&&group.resultLabel||'Recommended cars')}">${cars.map(car=>{
-   const note=group.carDifferences?.[car.id]?.join(' · ');
+   const redundantNotes=[car.make,car.model].filter(Boolean).map(name=>`${name} instead`);
+   const note=group.carDifferences?.[car.id]?.filter(text=>
+    !redundantNotes.some(label=>text===label||text.startsWith(`${label} of `))
+   ).join(' · ');
    return note?`<div>${card(car)}<p class="cargpt-context-note">${e(note)}</p></div>`:card(car);
   }).join('')}</div>`;
  }
  const serviceActions=services=>services?.length?`<div class="cargpt-prompts">${services.map(service=>button(e(service.label),'service',`data-route="${e(service.route)}" data-family="${e(service.family)}"`)).join('')}</div>`:'';
- function hydrateCards(){feed.querySelectorAll('car-card[data-c3-car]').forEach(card=>{const car=lookup(card.dataset.c3Car);if(car)card.data={...cardData(car,bridge.saved.has(car.id),true),layout:'slider',family:getCardFamily('contextual')};});}
+ function hydrateCards(){
+  for(const card of feed.querySelectorAll('car-card[data-c3-car]')){
+   const car=lookup(card.dataset.c3Car);
+   if(!car)continue;
+   const data=cardData(car,bridge.saved.has(car.id),true,{showDemoComparisonPrice:true});
+   card.data={...data,layout:'slider',family:getCardFamily('contextual')};
+  }
+ }
 
  function hydrateComparisons(){
-  feed.querySelectorAll('[data-c3-comparison]').forEach(node=>{const turn=snapshot.messages.find(message=>String(message.id)===node.dataset.c3Comparison);if(turn?.comparison){const id=String(turn.id),animateReveal=!revealedComparisons.has(id)&&comparisonInput!=='keyboard';revealedComparisons.add(id);comparisonDisposers.push(mountComparisonWidget(node,{value:turn.comparison,animateReveal,onOpen:slot=>openComparison(turn.comparison,slot,node.querySelector('button'))}));}});
+  for(const node of feed.querySelectorAll('[data-c3-comparison]')){
+   const id=node.dataset.c3Comparison;
+   const turn=snapshot.messages.find(message=>String(message.id)===id);
+   if(!turn?.comparison)continue;
+   const existing=comparisonWidgets.get(id);
+   if(existing){
+    if(existing.node.parentElement!==node)node.append(existing.node);
+    continue;
+   }
+   const animateReveal=!revealedComparisons.has(id)&&comparisonInput!=='keyboard';
+   revealedComparisons.add(id);
+   const container=document.createElement('div');
+   node.append(container);
+   const dispose=mountComparisonWidget(container,{value:turn.comparison,animateReveal,
+    onOpen:slot=>openComparison(turn.comparison,slot,container.querySelector('button'))});
+   comparisonWidgets.set(id,{node:container,dispose});
+  }
   feed.querySelectorAll('[data-c3-comparison-picker]').forEach(node=>{const turn=snapshot.messages.find(message=>String(message.id)===node.dataset.c3ComparisonPicker);if(turn)comparisonDisposers.push(mountComparisonChoices(node,{cars:session.comparisonCars(),anchor:turn.comparisonAnchor,onSelect:id=>session.chooseComparisonCar(id,turn.comparisonAnchor?.id)}));});
  }
  function openComparison(initial,initialSlot,trigger){
@@ -231,7 +266,10 @@ export function mountCarGPT(root,{session,bridge}) {
    const focusKey=focused?.dataset?{action:focused.dataset.c3Action,id:focused.dataset.id,slot:focused.dataset.slot,date:focused.dataset.date}:null;
    const oldWidget=['detail','gallery','slots','booking-pending'].includes(previous.stage),newWidget=['detail','gallery','slots','booking-pending'].includes(s.stage);
    if(!oldWidget&&newWidget)conversationScroll=scroll;
-   clearComparisons();
+   // A status repaint within the same turn must preserve the mounted reveal.
+   const lastTurn=s.messages.at(-1);
+   const retainComparison=lastTurn?.comparison&&lastTurn.id===previous.messages.at(-1)?.id;
+   clearComparisons(retainComparison?String(lastTurn.id):undefined);
    if(bridge.renderMarkup){
     bridge.renderMarkup(feed,next,operationMarkup);
     operationHost=feed.querySelector('.cargpt-operation');
