@@ -1,0 +1,37 @@
+.cargpt-service-picker{display:flex;flex-direction:column;gap:28px;padding:19px 4px 0;flex:none}
+.cargpt-service-intro{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.cargpt-service-orb{display:block;width:82px;height:82px;flex:none}
+.cargpt-service-intro h1{font:600 19px/23px var(--c3-font);color:var(--c3-ink)}
+.cargpt-service-intro h1 span{color:var(--c3-brand)}
+.cargpt-service-intro p{margin-top:4px;font-size:13px;line-height:18px;color:var(--c3-secondary)}
+.cargpt-service-list{border:1px solid var(--c3-hairline);border-radius:12px;padding:0 12px;background:var(--c3-white)}
+.cargpt-service-list>button{display:flex;align-items:center;gap:12px;padding:12px 0;min-height:66px;width:100%;border:0;border-radius:0;background:transparent;text-align:left;color:var(--c3-ink)}
+.cargpt-service-list>button+button{border-top:.5px solid var(--c3-hairline)}
+.cargpt-service-list>button>span{display:flex;flex-direction:column;flex:1;min-width:0;gap:4px}
+.cargpt-service-list strong{font-size:15px;font-weight:500;line-height:20px}
+.cargpt-service-list small{font-size:13px;font-weight:400;line-height:18px;color:var(--c3-secondary)}
+.cargpt-service-list .ui-icon-next{width:16px;height:16px;color:var(--c3-muted)}
+.cargpt-service-glyph{font-family:var(--turbo-ui-icon-font-family,"icomoon-cars24");font-size:24px;font-style:normal;align-self:flex-start;line-height:24px;width:24px;flex:none}
+.cargpt-service-glyph[data-service="buy"]::before{content:var(--turbo-ui-icon-basket-1-cart-shopping-outline)}
+.cargpt-service-glyph[data-service="sell"]::before{content:var(--turbo-ui-icon-tag-sale-outlined)}
+.cargpt-service-glyph[data-service="loans"]::before{content:var(--turbo-ui-icon-money-hand-coins-pay-outline)}
+.cargpt-service-glyph[data-service="challan"]::before{content:var(--turbo-ui-icon-receipt-bill-purchase-invoice-outline)}
+.cargpt-journey-options{display:flex;flex-wrap:wrap;gap:8px;padding:4px 0 8px}
+.cargpt-journey-options .cargpt-chip{min-height:44px;padding:8px 12px}
+.cargpt-context-note{font-size:12px;line-height:18px;color:var(--c3-secondary)}
+@media(hover:hover) and (pointer:fine){.cargpt-service-list>button:hover{background:var(--c3-brand-fill)}}
+
+/* An infrequent service-to-voice handoff. The live canvas stays mounted. */
+.cargpt-view{--c3-ease-travel:cubic-bezier(.77,0,.175,1)}
+.cargpt-view[data-service-picker="true"][data-mode] .cargpt-feed{padding-bottom:24px;scroll-padding-bottom:24px}
+.cargpt-view[data-service-picker="true"][data-mode] .cargpt-dock{display:block;background:transparent}
+.cargpt-view[data-service-picker="true"]:not([data-service-handoff="controls"]) .cargpt-dock::before{opacity:0}
+.cargpt-controls[hidden],.cargpt-status[hidden],.cargpt-transcript[hidden]{display:none}
+.cargpt-service-intro h1,.cargpt-service-intro p,.cargpt-service-list{transition:opacity 160ms var(--c3-ease),transform 160ms var(--c3-ease)}
+.cargpt-view[data-service-handoff] .cargpt-service-intro h1,.cargpt-view[data-service-handoff] .cargpt-service-intro p,.cargpt-view[data-service-handoff] .cargpt-service-list{opacity:0;transform:translateY(-8px)}
+.cargpt-service-list>button{transition:transform 100ms var(--c3-ease)}
+.cargpt-service-list>button:active{transform:scale(.96)}
+@media(prefers-reduced-motion:reduce){
+ .cargpt-service-intro h1,.cargpt-service-intro p,.cargpt-service-list{transition-property:opacity}
+ .cargpt-view[data-service-handoff] .cargpt-service-intro h1,.cargpt-view[data-service-handoff] .cargpt-service-intro p,.cargpt-view[data-service-handoff] .cargpt-service-list,.cargpt-service-list>button:active{transform:none}
+}
