@@ -664,6 +664,26 @@ export function createCarGPTSession({city='Gurugram',speech=createSpeechAdapter(
   const entry=state.entryContext;
   if(!entry)return false;
   const {journey}=entry,question=state.journeyQuestion?.key;
+  const firstQuestion=text.split(/[.!?]/,1)[0].trim();
+  if(journey==='sell'&&/^(?:which|what) (?:car|vehicle) (?:(?:were|are) we (?:discussing|talking about)|did I mention)$/i.test(firstQuestion)){
+   const vehicle=state.sellPreview?.vehicle||entry.vehicle||{};
+   let mentionedVehicle;
+   for(const turn of state.messages.slice(-12).reverse()){
+    if(turn.role!=='user'||turn.text===text)continue;
+    const mention=vehicleReply(turn.text,valuationCars);
+    if(mention.model){mentionedVehicle=mention;break;}
+   }
+   const name=sellVehicleName(mentionedVehicle||vehicle);
+   if(name&&(mentionedVehicle||vehicle.model)){
+    const reply=vehicle.demoIdentity&&!mentionedVehicle?`The demo uses a sample ${name}.`:`We were discussing the ${name}.`;
+    interrupt();
+    if(!voice)message('user',text);
+    message('assistant',reply);
+    patch({query:text,transcript:'',phase:'idle',activity:null,error:''});
+    say(reply);
+    return true;
+   }
+  }
   const service=serviceFromQuery(text);
   if(journey==='loans'&&question==='loan'&&/^(?:continue (?:car loan)?|(?:a |the )?(?:used.car loan|car loan|personal loan))[.!]?$/i.test(text)){
    selectLoanType(text,{record:!voice,text});return true;
