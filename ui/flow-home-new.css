@@ -87,23 +87,18 @@
 /* Single pre-composed banner image (copy + art together, supplied for this shell) fills the slot. */
 .hn-loan-banner{display:block;width:100%;height:80px;padding:0;border:0;border-radius:var(--radius-lg,16px);cursor:pointer;overflow:hidden}
 .hn-loan-banner img{width:100%;height:100%;object-fit:cover}
-.service-module-card.hn-section-explore .service-module-card-heading,.hn-section-explore .hn-section-heading,
-.service-module-card.hn-section-quick .service-module-card-heading,.hn-section-quick .hn-section-heading{padding:var(--spacing-16) var(--spacing-16) var(--spacing-4)}
-.hn-section-heading{padding:var(--spacing-16) var(--spacing-16) var(--spacing-4)}
-.hn-section-heading h2{margin:0;font-family:var(--font-family-primary);font-size:19px;line-height:var(--line-height-heading-h3);letter-spacing:var(--letter-spacing-heading-h3);font-weight:var(--font-weight-bold);color:var(--ink)}
-.hn-explore-grid{display:flex;gap:var(--spacing-12);padding:var(--spacing-12);overflow-x:auto}
-/* Icon tiles (339:27478): 92x110 white card, a 70px icon area + 40px text caption below.
-   The supplied icon photos carry their own caption lower in the frame, so they're cropped
-   to the top (object-position) to show only the icon, with the caption as real text below. */
-.hn-explore-tile{position:relative;flex:none;width:92px;height:110px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:var(--spacing-8);border-radius:var(--radius-lg,16px);background:var(--surface);padding:0 0 var(--spacing-8);cursor:pointer;box-shadow:0 2px 8px rgba(31,41,55,.02),0 6px 16px rgba(31,41,55,.04);overflow:hidden}
+.service-module-card.hn-section-explore .service-module-card-heading,
+.service-module-card.hn-section-quick .service-module-card-heading{padding:var(--spacing-16) var(--spacing-16) var(--spacing-4)}
+.hn-explore-grid{display:flex;gap:var(--spacing-12);padding:var(--spacing-12);overflow-x:auto;scrollbar-width:none}
+.hn-explore-grid::-webkit-scrollbar{display:none}
+/* Icon tiles (339:27478): 92x110, each image is full-bleed art with its own caption/badge
+   baked in (Assets session, 2026-12-15) — no separate HTML label or badge overlay. */
+.hn-explore-tile{position:relative;flex:none;width:92px;height:110px;display:flex;padding:0;cursor:pointer;box-shadow:0 2px 8px rgba(31,41,55,.02),0 6px 16px rgba(31,41,55,.04);border-radius:var(--radius-lg,16px);background:var(--surface);overflow:hidden}
 /* Beats the shared ".home-reference button{border:0}" reset (339:27495 etc. each have their
    own stroke around the card; only the full-bleed Black Friday tile, below, has none). */
 [data-home-version="new"] .hn-explore-tile{border:1px solid var(--line)}
 [data-home-version="new"] .hn-explore-sale{border:0}
-.hn-explore-tile img{width:100%;height:70px;object-fit:cover;object-position:top}
-.hn-explore-label{font-size:12px;font-weight:var(--font-weight-semibold);color:var(--ink);text-align:center;padding:0 var(--spacing-4)}
-.hn-explore-sale{padding:0}
-.hn-explore-sale img{height:110px;object-position:center}
+.hn-explore-tile img{width:100%;height:110px;object-fit:cover;object-position:center}
 /* New Trending cars (375:21490) — its own strip/tile chrome, separate from the shared
  * home-trending and home-sierra rules the current homepage still uses. */
 .hn-trending-sierra{display:block;width:100%;height:80px;border:0;padding:0;border-radius:var(--radius-lg,16px);cursor:pointer;overflow:hidden}
@@ -112,7 +107,6 @@
 .hn-trending-tile{flex:none;width:120px;display:flex;flex-direction:column;align-items:flex-start;gap:var(--spacing-8);border:0;background:none;padding:0;cursor:pointer;color:inherit;font:inherit}
 .hn-trending-tile .hn-tile-label{text-align:left}
 .hn-trending-tile .hn-tile-media{width:120px;height:120px}
-.hn-explore-badge{position:absolute;top:0;left:50%;transform:translateX(-50%);z-index:1;padding:2px 10px;border-radius:0 0 8px 8px;background:linear-gradient(to left,#ff474d,#ff7227);color:#fff;font-size:9px;font-weight:var(--font-weight-bold);letter-spacing:.5px}
 /* Nearby Showrooms (375:21579) — ".atom Dynamic Card": bordered white card, rounded-top photo,
  * store/area/open-hours copy below; its own chrome, separate from the shared .home-showroom-*
  * rules the current homepage still uses. */

@@ -175,7 +175,7 @@ export const HEADER_SCROLL_BOUNDS=Object.freeze({exit,enter:exit+16,initial:exit
 export function mountServiceTabsChrome(app,{scrollTop}={}){
  const host=app.querySelector('.l1-home,.l1-view'),scroll=host?.querySelector('.l1-scroll'),header=host?.querySelector('.service-header');
  if(!host||!scroll||!header)return mountTabRail(app);
- const row=header.querySelector('.home-masthead,.brand-row'),search=header.querySelector('.header-search'),tabs=header.querySelector('.service-tabs');
+ const row=header.querySelector('.home-masthead,.brand-row'),search=header.querySelector('.header-search'),tabs=header.querySelector('.service-tabs'),wishlist=header.querySelector('.header-search-wishlist');
  if(!row||!search||!tabs)return mountTabRail(app);
  const top=scrollTop??scroll.scrollTop,tabLeft=tabs.scrollLeft,document=host.ownerDocument;
  if(!header.classList.contains('has-home-masthead')){
@@ -185,8 +185,8 @@ export function mountServiceTabsChrome(app,{scrollTop}={}){
   const geometry={'masthead-height':y(search)-searchTop,'row-top':y(row),'search-flow':y(tabs)-y(search)+searchTop,'tabs-flow':expanded-y(tabs)};
   for(const [name,value] of Object.entries(geometry))host.style.setProperty(`--service-${name}`,`${Math.round(value)}px`);
  }
- const wrap=(name,child)=>{const node=document.createElement('div');node.className=name;node.append(child);return node;};
- header.replaceChildren(wrap('service-masthead',row),wrap('service-search-rail',wrap('service-search-inner',search)),wrap('service-tabs-rail',tabs));
+ const wrap=(name,...children)=>{const node=document.createElement('div');node.className=name;node.append(...children);return node;};
+ header.replaceChildren(wrap('service-masthead',row),wrap('service-search-rail',wrap('service-search-inner',search,...(wishlist?[wishlist]:[]))),wrap('service-tabs-rail',tabs));
  host.classList.add('has-service-chrome');scroll.prepend(header);scroll.scrollTop=top;tabs.scrollTo({left:tabLeft,behavior:'instant'});
  const disposeRail=mountTabRail(app);
  let collapsed=Math.round(scroll.scrollTop)>HEADER_SCROLL_BOUNDS.initial;

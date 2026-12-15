@@ -62,6 +62,16 @@
 .has-service-chrome:has(.has-home-masthead) .header-search:is(:hover,:focus,:active){background:var(--bg-primary);color:var(--l1-header-source-search-ink)}
 .service-header.has-home-masthead .header-search i{width:20px;height:20px;font-size:20px;line-height:20px;flex:none}
 
+/* Buy L1 page only (header-search-wishlist is only ever rendered for it): matches CLP's
+   own search-bar wishlist icon, so the search bar shares space with it instead of the
+   button overflowing the row. Other L1 pages have no such sibling, so their search bar
+   keeps the plain full-width layout above untouched. */
+.service-search-inner:has(.header-search-wishlist){display:flex;align-items:flex-start}
+.service-search-inner:has(.header-search-wishlist) .header-search{width:auto;flex:1 1 auto;min-width:0;margin:0 0 0 var(--shared-header-inline)}
+.has-service-chrome:has(.has-home-masthead).is-service-collapsed .service-search-inner:has(.header-search-wishlist) .header-search{width:auto;margin:0 0 0 var(--shared-header-inline)}
+.header-search-wishlist{position:relative;flex:none;display:grid;place-items:center;width:40px;height:40px;min-height:40px;margin-right:var(--shared-header-inline);padding:0;border-radius:50%;border:1px solid var(--l1-header-source-search-outline);background:var(--bg-primary);color:var(--l1-header-source-search-ink);box-shadow:var(--l1-header-source-search-shadow);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.header-search-wishlist i{width:20px;height:20px;font-size:20px;line-height:20px;flex:none}
+
 .has-service-chrome:has(.has-home-masthead).is-service-collapsed .service-tabs-rail{top:var(--shared-header-search-compact-flow)}
 .has-service-chrome:has(.has-home-masthead) .service-tabs [data-value=buy] [data-tab-art=inactive] img{width:50px;height:50px}
 .has-service-chrome:has(.has-home-masthead) .service-tabs [data-value=sell] [data-tab-art=active] img{transform:translateY(2px)}
