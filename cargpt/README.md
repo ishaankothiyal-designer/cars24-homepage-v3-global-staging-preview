@@ -1,6 +1,6 @@
 # CarGPT
 
-CarGPT uses the same dated inventory, filters, ranking and result renderers as Global Search. It can show matching listings in the first response using the request, saved preferences, or the screen already open. In the current snapshot the seven-seat diesel search has 104 eligible cars, including 21 within the 300 km nearby band and 83 farther away. The app shows the closest cards first and labels geographic expansion.
+CarGPT uses the same dated inventory, filters, and ranking rules as Global Search. It can show matching listings in the first response using the request, saved preferences, or the screen already open. In the current snapshot the seven-seat diesel search has 104 eligible cars, including 21 within the 300 km nearby band and 83 farther away. The app shows the closest cards first and labels geographic expansion.
 
 ## Context
 
@@ -24,7 +24,7 @@ CarGPT uses the same dated inventory, filters, ranking and result renderers as G
 | `services` | Shows an existing Cars24 action, including valuation, loans, insurance, inspection, ownership, orders and saved cars. |
 | `outside_cars24` | Presents the app-owned Cars24 scope redirect. |
 
-Gemini can run several tools for the same prompt. It can search for cars, use an ID from the shortlist for an EMI estimate, and show a service action in the same answer. Independently requested lists keep their own cards and labels. Known fields and explicit open choices stay resolved. Missing listing facts are described as “not listed.” A direct user request that gets no approved tool call receives the app-owned scope redirect. Voice plays a recap of the completed answer.
+Gemini can run several tools for the same prompt. It can search for cars, use an ID from the shortlist for an EMI estimate, and show a service action in the same answer. Independently requested lists keep their own cards and labels. Known fields and explicit open choices stay resolved. Missing listing facts are described as “not listed.” If Gemini skips tools on an actionable inventory request, CarGPT searches the local inventory using the transcript. Other ungrounded replies receive the app-owned scope redirect. Voice can play grounded Gemini audio or a recap from the completed answer.
 
 The existing comparison widget renders two cars. A request for three returns structured facts and a reply. An explicit booking offer uses the reply and existing booking confirmation widget.
 

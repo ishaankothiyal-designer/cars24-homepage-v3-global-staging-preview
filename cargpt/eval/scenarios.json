@@ -111,8 +111,8 @@
   "screen": {"route": "cdp", "openCar": "10064572122"},
   "turns": [
     {
-      "user": "book a test drive tomorrow",
-      "calls": [["book_test_drive", {"id": "10064572122", "date": "tomorrow"}]],
+      "user": "book a test drive tomorrow at 6 PM",
+      "calls": [["book_test_drive", {"id": "10064572122", "date": "tomorrow", "slot": "6 PM"}]],
       "reply": "There’s a demo test drive tomorrow at $slot. Shall I book it?"
     },
     {

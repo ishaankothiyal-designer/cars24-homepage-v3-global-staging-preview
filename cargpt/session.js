@@ -13,7 +13,7 @@ import {interpretQuery,matchingCars as filterInventory,openFilters,serviceMatche
 import {createSpeechAdapter} from './speech.js';
 import {ALL_DEMO_CARS,matches,normalizeRegistration,validRegistration} from '../model.js';
 import {JOURNEY_SERVICES,BUSINESS_JOURNEYS,BUY_FIELDS,buyQuestion,preferenceSummary,serviceFromQuery} from './context.js';
-import {resolveComparison,buildCarComparison,cloneComparison,rankComparisonListings,answerComparisonQuestion} from '../ui/car-comparison.js';
+import {resolveComparison,buildCarComparison,cloneComparison,rankComparisonListings} from '../ui/car-comparison.js';
 import {rankSimilarCars} from '../ui/similar-cars.js';
 import {buildSellPreview,sellVehicleName} from './sell-valuation.js';
 import {monthlyPayment} from '../roadmap-model.js';
@@ -295,13 +295,6 @@ export function createCarGPTSession({city='Gurugram',speech=createSpeechAdapter(
   if(record)showLocalActivity('compare',finish);else finish();
  }
 
- function useComparisonContext(comparison){
-  const value=cloneComparison(comparison);
-  value.cars.forEach(car=>contextCars.set(car.id,car));
-  const selectedCar=value.cars.find(car=>car.id===value.recommendation.winnerId)||value.cars[0];
-  patch({comparison:value,pendingComparison:null,selectedCar,journeyQuestion:null,stage:'conversation',error:''});
- }
-
  function askComparison(result,query,{record=true}={}){
   interrupt();if(record)message('user',query);
   message('assistant',result.prompt,{kind:'comparison-picker',comparisonAnchor:result.cars[0]||null});
@@ -447,21 +440,13 @@ export function createCarGPTSession({city='Gurugram',speech=createSpeechAdapter(
   showEngineSearch(engine,text);
   return true;
  }
- function submit(query,{attachments=[],fresh=false,checkInventory=true,continuingSearch=false,fromComparison=false}={}){
+ function submit(query,{attachments=[],fresh=false,checkInventory=true,continuingSearch=false}={}){
   const text=String(query||'').trim().slice(0,600);if(!text||closed)return;
   if(!continuingSearch){progressSpeech.stop();pendingSearchSpeech=null;}
   if(state.transcript)patch({transcript:''});
   cancelLocalActivity();
   if(!attachments.length&&(handleAppointmentFollowUp(text)||brain&&handleBrainOffer(text)))return;
-  if(fromComparison&&state.comparison){
-   const reply=answerComparisonQuestion(text,state.comparison);
-   if(reply||liveStatus==='disabled'){
-    interrupt();message('user',text);
-    message('assistant',reply||'I can compare the two listings on price, odometer, ownership and the specifications shown. Which detail would you like to check?');
-    patch({query:text,stage:'conversation',phase:'idle',introComplete:true,error:''});return;
-   }
-  }
-  if(!fromComparison&&brain&&!attachments.length&&handleComparisonQuery(text))return;
+  if(brain&&!attachments.length&&handleComparisonQuery(text))return;
   if(!attachments.length&&handleBusinessFollowUp(text))return;
   if(!fresh&&!attachments.length){
    const clear=!state.journeyQuestion&&(state.searchContext||state.engineFilters)?parseClearPreference(text):null;
@@ -474,15 +459,15 @@ export function createCarGPTSession({city='Gurugram',speech=createSpeechAdapter(
    const nextFilter=/^change my budget/i.test(text)?'budget':/^change colour/i.test(text)?'colour':null;
    const prior=state.messages.findLast(turn=>turn.carIds?.length);
    const reply=closest?'Here are the closest cars from your search.':questionFor(nextFilter)||'Tell me what matters most in your next car.';
-   message('assistant',reply,closest&&prior?{kind:prior.kind,carIds:prior.carIds,carDifferences:prior.carDifferences,carDistances:prior.carDistances}:{nextFilter});
+   message('assistant',reply,closest&&prior?{kind:prior.kind,carIds:prior.carIds,carDifferences:prior.carDifferences}:{nextFilter});
    patch({query:text,transcript:'',phase:'idle',stage:'conversation'});
    if(state.outputMode==='voice')say(reply);return;
   }
-  if(!fromComparison&&checkInventory&&!attachments.length&&(!brain||liveStatus==='disabled')&&canTryBuySearch(text)){
+  if(checkInventory&&!attachments.length&&(!brain||liveStatus==='disabled')&&canTryBuySearch(text)){
    void tryBuySearch(text,{fresh}).then(found=>{if(!found)submit(text,{attachments,fresh,checkInventory:false,continuingSearch:true});});return;
   }
   buyTurn++;
-  if(liveStatus==='checking'){const token=revision;void liveReady.then(()=>{if(!closed&&token===revision)submit(text,{attachments,fresh,checkInventory:brain&&checkInventory,fromComparison});});return;}
+  if(liveStatus==='checking'){const token=revision;void liveReady.then(()=>{if(!closed&&token===revision)submit(text,{attachments,fresh,checkInventory:brain&&checkInventory});});return;}
   if(liveStatus==='enabled'){
    if(attachments.length){patch({error:'Live CarGPT currently accepts voice and text. Attached files have not been sent.'});return;}
    if(playingLiveRecap)interrupt();
@@ -745,23 +730,21 @@ export function createCarGPTSession({city='Gurugram',speech=createSpeechAdapter(
   const isClosest=engine.route==='Car GPT';
   const ids=isService?[]:engine.results.slice(0,brain?6:isClosest?3:12).map(item=>item.id);
   const cars=ids.map(findCar).filter(Boolean);
-  const visibleResults=engine.results.slice(0,ids.length);
-  const differences=Object.fromEntries(visibleResults.map(item=>[item.id,item.differences]));
-  const distances=Object.fromEntries(visibleResults.filter(item=>item.distanceKm>0).map(item=>[item.id,item.distanceKm]));
+  const differences=Object.fromEntries(engine.results.slice(0,ids.length).map(item=>[item.id,item.differences]));
   const summary=engine.gptOpening?.text||(isService?'Choose a service to continue.':opening
    ?`I found ${engine.results.length} ${engine.results.length===1?'car':'cars'} for “${text}”.`
    :`I found ${engine.results.length} ${engine.results.length===1?'car':'cars'}.`);
   const reply=[acknowledgement,summary].filter(Boolean).join(' ');
   const filters=legacySearchFilters(engine.filters,state.filters.city||city);
   const replies=engine.gptOpening?.replies;
-  const metadata={kind:cars.length?(isClosest?'alternatives':'results'):'conversation',carIds:cars.map(car=>car.id),carDifferences:differences,carDistances:distances,resultCount:engine.results.length,
+  const metadata={kind:cars.length?(isClosest?'alternatives':'results'):'conversation',carIds:cars.map(car=>car.id),carDifferences:differences,resultCount:engine.results.length,
    resultLabel:label,contextNote:!isClosest?engine.notice:undefined,...(narrate?{engineReply:true}:{}),...(replies?{replies}:{})};
   const existingReply=brain&&fromLiveTool&&liveAssistantId;
   if(existingReply){
    updateLiveReply(turn=>{
     if(!cars.length&&turn.carIds?.length)return turn;
     const previous=turn.carIds?.length&&turn.carIds.join()!==metadata.carIds.join()
-     ?[...(turn.previousResults||[]),{kind:turn.kind,carIds:turn.carIds,carDifferences:turn.carDifferences,carDistances:turn.carDistances,resultLabel:turn.resultLabel,contextNote:turn.contextNote}]:turn.previousResults;
+     ?[...(turn.previousResults||[]),{kind:turn.kind,carIds:turn.carIds,carDifferences:turn.carDifferences,resultLabel:turn.resultLabel,contextNote:turn.contextNote}]:turn.previousResults;
     return {...turn,...metadata,previousResults:previous,text:turn.liveResponse?turn.text:reply};
    });
   }else message('assistant',reply,metadata);
@@ -870,7 +853,7 @@ export function createCarGPTSession({city='Gurugram',speech=createSpeechAdapter(
   interrupt();
   const reply=`Here are the details for the ${car.year} ${car.model}.`;
   const finish=()=>{
-   if(record)message('assistant',reply,{kind:'detail',car:{...car}});
+   message('assistant',reply,{kind:'detail',car:{...car}});
    patch({stage:'detail',selectedCar:car,phase:'idle',error:'',...(entry?{searchContext:null}:{})});
    if(record)say(reply);
   };
@@ -1280,7 +1263,7 @@ export function createCarGPTSession({city='Gurugram',speech=createSpeechAdapter(
   }finally{if(messageId!==beforeMessage&&state.messages.at(-1)?.role==='assistant')liveAssistantId=messageId;liveToolDepth--;}
  }
  live?.bind({context:liveContext,
-  playResponseAudio:()=>brain&&state.outputMode==='voice'&&Boolean(liveRequest?.grounded&&!liveRequest.declined),
+  playResponseAudio:()=>state.outputMode==='voice'&&(!brain||Boolean(liveRequest?.grounded&&!liveRequest.declined)),
   onConnection:liveConnection=>{if(!closed){if(liveConnection==='disconnected'||liveConnection==='connecting')progressSpeech.stop();if(liveConnection==='disconnected')lastBrainUpdate='';patch({liveConnection});}},
   onPermission:()=>{if(!closed)patch({permission:'granted'});},
   onPhase:phase=>{if(!closed)patch({phase:state.outputMode==='text'&&['listening','speaking'].includes(phase)?'idle':phase});},
@@ -1312,17 +1295,27 @@ export function createCarGPTSession({city='Gurugram',speech=createSpeechAdapter(
   onComplete:({hasAudio=false}={})=>{
    const ungrounded=liveRequest&&!liveRequest.grounded;
    liveRequest=null;
-   if(ungrounded)message('assistant',OUTSIDE_SCOPE);
-   const hasReply=ungrounded||state.liveResultReplyId||(state.narration.live&&state.narration.active);
-   const turn=hasReply&&state.messages.at(-1);
    liveUserId=null;liveAssistantId=null;liveFinance=null;
    if(closed)return;
-   if(hasReply||state.activity)patch({activity:null,liveResultReplyId:null,narration:{...state.narration,active:false}});
-   if(brain)syncBrainContext();
-   if(!hasAudio&&turn?.role==='assistant'&&state.outputMode==='voice'){
-    const token=revision,audioToken=audioRevision;
-    queueMicrotask(()=>{if(!closed&&token===revision&&audioToken===audioRevision&&state.outputMode==='voice'&&state.messages.at(-1)?.id===turn.id)say(turn.text,{recap:true});});
-   }
+   const finishReply=()=>{
+    if(ungrounded)message('assistant',OUTSIDE_SCOPE);
+    const hasReply=ungrounded||state.liveResultReplyId||(state.narration.live&&state.narration.active);
+    const turn=hasReply&&state.messages.at(-1);
+    if(hasReply||state.activity)patch({activity:null,liveResultReplyId:null,narration:{...state.narration,active:false}});
+    if(brain)syncBrainContext();
+    if(brain&&!hasAudio&&turn?.role==='assistant'&&state.outputMode==='voice'){
+     const token=revision,audioToken=audioRevision;
+     queueMicrotask(()=>{if(!closed&&token===revision&&audioToken===audioRevision&&state.outputMode==='voice'&&state.messages.at(-1)?.id===turn.id)say(turn.text,{recap:true});});
+    }
+   };
+   // Gemini can finish an actionable shopping request without calling an inventory tool.
+   // Reuse the existing transcript and try the local rules before declining the request.
+   if(ungrounded&&state.query&&canTryBuySearch(state.query)){
+    const token=revision;
+    void tryBuySearch(state.query,{voice:true}).then(handled=>{
+     if(!handled&&!closed&&token===revision)finishReply();
+    });
+   }else finishReply();
   },
   onInterrupted:()=>{progressSpeech.stop();liveUserId=null;liveAssistantId=null;liveFinance=null;liveRequest=null;if(!closed)patch({transcript:'',liveResultReplyId:null,narration:{...state.narration,active:false},level:0});},
   onTool:runLiveTool,
@@ -1343,7 +1336,7 @@ export function createCarGPTSession({city='Gurugram',speech=createSpeechAdapter(
   ...(brain?{runBrainTool:brainTools}:{}),
   snapshot,subscribe(fn){if(closed)return()=>{};listeners.add(fn);fn(snapshot());return()=>listeners.delete(fn);},
   setListingContext(filters){if(closed)return;interrupt();patch({engineFilters:null,filters:{...openFilters(city),...filters},results:[],selectedCar:null,stage:state.messages.length?'conversation':'intro',searchContext:null,error:'',phase:'idle'});},
-  recordComparison,useComparisonContext,chooseComparisonCar,comparisonCars,runNextAction,
+  recordComparison,chooseComparisonCar,comparisonCars,runNextAction,
   intro,continueSearch,takeSearchResults(){const turn=state.messages.filter(m=>m.kind==='results').at(-1);if(!state.searchContext||state.searchContext.complex||state.stage!=='results'||!state.results.length||!turn||turn.id===lastSearchHandoff)return null;lastSearchHandoff=turn.id;return {query:state.query,originQuery:state.searchContext.query,filters:{...state.filters},ai:true,need:null};},openConversation(){if(!closed){interrupt();patch({stage:'conversation',phase:'idle',introComplete:true,error:''});}},requestPermission(){if(!closed){interrupt();patch({phase:'permission-required',introComplete:true,error:''});}},startVoice,startListening:startVoice,pauseVoice,pause:pauseVoice,resume:startVoice,stopListening:pauseVoice,stopSpeaking,submit,submitExample(query){submit(query,{fresh:true});},
   selectCar,showResults({record=true}={}){if(!closed){interrupt();if(record)message('user','Show my search results');const reply=state.results.length?'Here are your search results.':'There are no search results yet. Tell me which car you would like.';message('assistant',reply,{kind:state.results.length?'results':'conversation',carIds:state.results.map(car=>car.id)});patch({phase:'idle',stage:state.results.length?'results':'conversation',selectedCar:null,error:''});say(reply);}},
   beginInspection,selectDate,showChallans,

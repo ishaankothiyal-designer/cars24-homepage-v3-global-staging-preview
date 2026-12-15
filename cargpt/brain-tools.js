@@ -8,12 +8,13 @@ const numeric=['min','max','emiMax','seatsMin','kmMax','yearMin','yearMax','owne
 const strings=['city','sort','intent'];
 const lists=['colours','excludedColours','features','needs','unstockedMakes'];
 const sorts=['relevance','price','year','km','mileage'];
+const intents=['search','advice','compare','unclear'];
 const string={type:'STRING'}, number={type:'NUMBER'};
 const arr=items=>({type:'ARRAY',items});
 const obj=properties=>({type:'OBJECT',properties});
 const fields=(keys,schema)=>Object.fromEntries(keys.map(key=>[key,schema]));
 const group=obj(fields(groups,arr(string)));
-const filter=obj({...fields(numeric,number),...fields(strings,string),...fields(lists,arr(string)),include:group,exclude:group});
+const filter=obj({...fields(numeric,number),city:string,sort:{...string,enum:sorts},intent:{...string,enum:intents},...fields(lists,arr(string)),include:group,exclude:group});
 const tool=(name,description,properties,required=[])=>({name,description,parameters:{...obj(properties),required}});
 
 export const BRAIN_TOOLS=[
@@ -54,7 +55,7 @@ function mergeFilters(base,add){
    next[key]=['colours','excludedColours'].includes(key)?value.map(normalizeColour):value;
    if(key==='colours'&&!Object.hasOwn(add,'excludedColours'))next.excludedColours=[];
   }else if(strings.includes(key)){
-   if(!cleanString(value)||key==='sort'&&!sorts.includes(value)||key==='intent'&&!['search','advice','compare','unclear'].includes(value))throw Error(`Invalid ${key}`);
+   if(!cleanString(value)||key==='sort'&&!sorts.includes(value)||key==='intent'&&!intents.includes(value))throw Error(`Invalid ${key}`);
    next[key]=value;
   }else if(key==='include'||key==='exclude'){
    if(!dictionary(value))throw Error(`Invalid ${key}`);

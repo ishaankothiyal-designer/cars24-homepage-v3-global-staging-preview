@@ -1,10 +1,11 @@
 import {nextActions} from './next-actions.js';
-import {CHAT_SLOT_PREVIEW_COUNT,renderChatSlotPicker,renderDemoChallans,renderSellEstimate} from '../ui/cargpt-services.js';
+import {renderChatSlotPicker,renderDemoChallans,renderSellEstimate} from '../ui/cargpt-services.js';
 import {CARS} from './catalogue.js';
 import {JOURNEY_SERVICES} from './context.js';
 import {renderCarGPTServicePicker} from '../ui/cargpt-service-picker.js';
 import '../components/car-card/car-card.js';
 import {carImage,cardData} from '../car-card-adapter.js';
+import {getCardFamily} from '../car-card-settings.js';
 import {BOOKING_SLOTS,BOOKING_UNAVAILABLE} from './session.js';
 import {mountC3Visuals} from './visuals.js';
 import {leaveCarGPT} from './entry.js';
@@ -60,14 +61,14 @@ export function mountCarGPT(root,{session,bridge}) {
  }
  session.refreshVoiceSettings?.();
  let voiceSettingsPanel=null;
- let snapshot=session.snapshot(),lastMarkup='',firstPaint=true,destroyed=false,date='',slot='',expanded=false,voiceMode=bridge.entryMode==='voice'||(snapshot.outputMode!=='text'&&!bridge.textEntry&&!snapshot.searchContext),conversationScroll=0,queuedQuery=String(bridge.initialQuery||''),photoViewer=null,viewerOpening=false,viewerRevision=0;const messageTimes=new Map(),galleryStates={get:key=>session.getGalleryState(key),set:(key,value)=>session.setGalleryState(key,value)};
+ let snapshot=session.snapshot(),lastMarkup='',firstPaint=true,destroyed=false,date='',slot='',voiceMode=bridge.entryMode==='voice'||(snapshot.outputMode!=='text'&&!bridge.textEntry&&!snapshot.searchContext),conversationScroll=0,queuedQuery=String(bridge.initialQuery||''),photoViewer=null,viewerOpening=false,viewerRevision=0;const messageTimes=new Map(),galleryStates={get:key=>session.getGalleryState(key),set:(key,value)=>session.setGalleryState(key,value)};
  let comparisonDisposers=[],comparisonPage=null,comparisonInput='pointer';
  const revealedComparisons=new Set(snapshot.messages.filter(turn=>turn.kind==='comparison').map(turn=>String(turn.id)));
  const presentedResults=presentedResultsBySession.get(session)||new Set();
  presentedResultsBySession.set(session,presentedResults);
  function pendingResult(s){
   const turn=s.messages.at(-1);
-  if((!isCarResult(turn)&&!turn?.similarCars?.length)||presentedResults.has(turn.id))return null;
+  if(!isCarResult(turn)||presentedResults.has(turn.id))return null;
   const waiting=s.liveResultReplyId===turn.id;
   // Wait for the provider to finish its sentence before adding the inventory context.
   return {id:turn.id,waiting,text:waiting?(turn.liveResponse?turn.text:''):resultText(turn)};
@@ -102,82 +103,55 @@ export function mountCarGPT(root,{session,bridge}) {
   await Promise.all(pending.animations.map(animation=>animation.finished.catch(()=>{})));if(destroyed||serviceSelection!==pending)return;
   cancelServiceSelection();session.setContinuousVoice(true);session.chooseJourney(journey);
  }
- const prompts=()=>`<div class="cargpt-prompts">${examples.map(q=>button(e(q),'example',`data-query="${e(q)}" aria-label="Try example: ${e(q)}"`)).join('')}</div>`;
+ const prompts=()=>{
+  const replies=snapshot.searchContext?.replies||(snapshot.searchContext?['Show me cars under ₹12 lakh','Any make','Search in Gurugram']:examples);
+  const contextual=Boolean(snapshot.searchContext?.engineFilters);
+  const suggested=replies.map(q=>button(e(q),'example',`data-query="${e(q)}" aria-label="${contextual?e(q):'Try example: '+e(q)}"`)).join('');
+  const actions=actionable(nextActions(snapshot).filter(action=>!replies.includes(action.label))).replace(/^<div[^>]*>|<\/div>$/g,'');
+  return `<div class="cargpt-prompts"${contextual?' role="group" aria-label="Suggested next steps"':''}>${suggested}${actions}</div>`;
+ };
  const actionable=actions=>actions.length?`<div class="cargpt-prompts cargpt-follow-ups" role="group" aria-label="Suggested next steps">${actions.map(action=>button(e(action.label),'next-action',`data-id="${e(action.id)}"`)).join('')}</div>`:'';
  const lookup=id=>session.getCar(id);
  const selected=s=>s.selectedCar||CARS.find(c=>c.id===s.booking?.carId)||null;
  function dateLabel(value,options={day:'numeric',month:'short',year:'numeric'}){return value?new Date(`${value}T12:00:00`).toLocaleDateString('en-IN',options):'';}
- function card(car,note,distance){return `<car-card class="cargpt-result-card" data-card-surface="cargpt" data-c3-car="${e(car.id)}" data-car-id="${e(car.id)}" data-search-result-note="${e(note)}" data-result-distance="${e(distance)}"></car-card>`;}
+ function card(car){return `<car-card class="cargpt-result-card" data-card-surface="cargpt" data-c3-car="${e(car.id)}" data-car-id="${e(car.id)}"></car-card>`;}
  function resultCards(group,key,showLabel){
   const cars=(group.carIds||[]).map(lookup).filter(Boolean);
-  return `${showLabel&&group.resultLabel?`<p class="cargpt-response">${e(group.resultLabel)}</p>`:''}${group.kind==='alternatives'?'<p class="cargpt-response small">Nearby alternatives · differ from your request</p>':''}<div class="cargpt-recommendations" data-c3-rail="${e(key)}" data-result-layout="${cars.length>1?'carousel':'single'}" role="region" tabindex="0" aria-label="${e(showLabel&&group.resultLabel||'Recommended cars')}">${cars.map(car=>card(car,group.carDifferences?.[car.id]?.join(' · ')||'',group.carDistances?.[car.id])).join('')}</div>`;
+  return `${showLabel&&group.resultLabel?`<p class="cargpt-response">${e(group.resultLabel)}</p>`:''}${group.kind==='alternatives'?'<p class="cargpt-response">Nearby alternatives · differ from your request</p>':''}<div class="cargpt-recommendations" data-c3-rail="${e(key)}" role="region" tabindex="0" aria-label="${e(showLabel&&group.resultLabel||'Recommended cars')}">${cars.map(car=>{
+   const note=group.carDifferences?.[car.id]?.join(' · ');
+   return note?`<div>${card(car)}<p class="cargpt-context-note">${e(note)}</p></div>`:card(car);
+  }).join('')}</div>`;
  }
  const serviceActions=services=>services?.length?`<div class="cargpt-prompts">${services.map(service=>button(e(service.label),'service',`data-route="${e(service.route)}" data-family="${e(service.family)}"`)).join('')}</div>`:'';
- function hydrateCards(){
-  feed.querySelectorAll('car-card[data-c3-car]').forEach(card=>{
-   const car=lookup(card.dataset.c3Car);
-   if(!car)return;
-   const single=card.parentElement.dataset.resultLayout==='single';
-   const kilometres=Number(card.dataset.resultDistance);
-   const notes=card.dataset.searchResultNote.split(' · ');
-   const distanceNote=notes.find(note=>/^About [\d,.]+ km from /i.test(note));
-   const ownerLabel=car.ownerCount>0?new Intl.PluralRules('en-IN',{type:'ordinal'}).select(car.ownerCount):null;
-   const ordinal={one:'st',two:'nd',few:'rd',other:'th'};
-   const data=cardData(car,bridge.saved.has(car.id),true);
-   const tags=[data.tags[0],car.transmission,car.fuel].filter(Boolean);
-   card.data={...data,tags,layout:single?'listing':'slider',family:single?'cargpt-single':'cargpt-carousel',
-    resultNote:notes.filter(note=>note!==distanceNote).join(' · '),
-    ownerLabel:ownerLabel?`${car.ownerCount}${ordinal[ownerLabel]} owner`:undefined,
-    distanceLabel:distanceNote||(kilometres>0?`About ${kilometres.toLocaleString('en-IN')} km`:undefined)};
-  });
- }
+ function hydrateCards(){feed.querySelectorAll('car-card[data-c3-car]').forEach(card=>{const car=lookup(card.dataset.c3Car);if(car)card.data={...cardData(car,bridge.saved.has(car.id),true),layout:'slider',family:getCardFamily('contextual')};});}
 
  function hydrateComparisons(){
   feed.querySelectorAll('[data-c3-comparison]').forEach(node=>{const turn=snapshot.messages.find(message=>String(message.id)===node.dataset.c3Comparison);if(turn?.comparison){const id=String(turn.id),animateReveal=!revealedComparisons.has(id)&&comparisonInput!=='keyboard';revealedComparisons.add(id);comparisonDisposers.push(mountComparisonWidget(node,{value:turn.comparison,animateReveal,onOpen:slot=>openComparison(turn.comparison,slot,node.querySelector('button'))}));}});
   feed.querySelectorAll('[data-c3-comparison-picker]').forEach(node=>{const turn=snapshot.messages.find(message=>String(message.id)===node.dataset.c3ComparisonPicker);if(turn)comparisonDisposers.push(mountComparisonChoices(node,{cars:session.comparisonCars(),anchor:turn.comparisonAnchor,onSelect:id=>session.chooseComparisonCar(id,turn.comparisonAnchor?.id)}));});
  }
  function openComparison(initial,initialSlot,trigger){
-  if(comparisonPage||destroyed)return;session.suspend();const previousScroll=feed.scrollTop,previousURL=location.href,key='cargpt-comparison-'+Date.now();let current=initial,disposed=false,chatAction=null;
+  if(comparisonPage||destroyed)return;session.suspend();const previousScroll=feed.scrollTop,previousURL=location.href,key='cargpt-comparison-'+Date.now();let current=initial,disposed=false;
   const host=document.createElement('div');host.className='cc-page-host';view.append(host);const hidden=[...view.children].filter(node=>node!==host);hidden.forEach(node=>{node.inert=true;node.setAttribute('aria-hidden','true');});
   history.pushState({...history.state,cargptComparison:key},'',location.pathname+location.search+'#comparison');
   const close=(commit=true)=>{if(disposed)return;disposed=true;window.removeEventListener('popstate',onPop);dispose();host.remove();hidden.forEach(node=>{node.inert=false;node.removeAttribute('aria-hidden');});comparisonPage=null;
    if(history.state?.cargptComparison===key)history.replaceState(null,'',previousURL);
-   if(commit&&chatAction){
-    voiceMode=chatAction.kind==='voice';session.setOutputMode(voiceMode?'voice':'text');
-    if(current.id!==initial.id)session.recordComparison(current,undefined,{record:false,narrate:false});
-    session.useComparisonContext(current);
-    paint(session.snapshot());
-    if(chatAction.kind==='question'){session.submit(chatAction.text,{fromComparison:true});input.focus({preventScroll:true});}
-    else{
-     if(chatAction.text){input.value=chatAction.text;onInput();}
-     if(voiceMode){session.setContinuousVoice(true);session.startVoice({requestPermission:true,recap:false});}
-     else composer.querySelector('.cargpt-add')?.click();
-    }
-   }else if(commit&&current.id!==initial.id)session.recordComparison(current,`Compare ${current.cars.map(car=>car.year+' '+car.model).join(' with ')} for ${current.priority==='price'?'lower price':current.priority==='km'?'lower mileage':'a newer car'}`);
+   if(commit&&current.id!==initial.id)session.recordComparison(current,`Compare ${current.cars.map(car=>car.year+' '+car.model).join(' with ')} for ${current.priority==='price'?'lower price':current.priority==='km'?'lower mileage':'a newer car'}`);
    else if(!destroyed){feed.scrollTop=previousScroll;(trigger?.isConnected?trigger:feed).focus({preventScroll:true});}
   };
   const onPop=()=>close();window.addEventListener('popstate',onPop);
-  const back=()=>{if(history.state?.cargptComparison===key)history.back();else close();};
-  const dispose=mountComparisonPage(host,{initial,animateReveal:comparisonInput!=='keyboard',cars:session.comparisonCars(),initialSlot,onChange:value=>current=value,onBack:back,onChat:action=>{if(chatAction)return;chatAction=action;back();}});
+  const dispose=mountComparisonPage(host,{initial,animateReveal:comparisonInput!=='keyboard',cars:session.comparisonCars(),initialSlot,onChange:value=>current=value,onBack:()=>{if(history.state?.cargptComparison===key)history.back();else close();}});
   comparisonPage={destroy:()=>close(false)};
  }
 
- function bookingPanel(s,pending=null){
+ function bookingPanel(s){
   const booking=s.booking||{},inspection=(booking.kind||s.appointmentKind)==='inspection',label=inspection?'Inspection':'Test drive',vehicle=booking.vehicle||s.entryContext?.vehicle||{},car=['confirmation','booking-pending'].includes(s.stage)?booking.car||CARS.find(c=>c.id===booking.carId)||selected(s):selected(s),bookDate=booking.date||date,bookSlot=booking.slot||slot;
-  if(s.stage==='booking-pending')return `${identity()}<p class="cargpt-response small">${e(car?.model)} · ${e(dateLabel(bookDate))} · ${e(bookSlot)}</p>`;
+  if(s.stage==='booking-pending')return `${identity()}<div class="cargpt-loading" role="status"><span></span>Confirming your ${label.toLowerCase()}…</div><p class="cargpt-response small">${e(car?.model)} · ${e(dateLabel(bookDate))} · ${e(bookSlot)}</p>`;
   if(s.stage==='confirmation'){
    const location=booking.location||car?.location||car?.city||'Gurugram',directions=`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(location)}`;
-   const turn=s.messages?.filter(m=>m.role==='assistant').at(-1);
-   const response=turn?.text||'Your test-drive ticket is ready.';
-   const similar=!pending&&turn?.similarCars?.length&&booking.status==='confirmed'
-    ?resultCards({carIds:turn.similarCars.map(car=>car.id),resultLabel:`Similar cars to the ${car?.model}`},`${turn.id}-similar`,true):'';
-   return `${identity()}<p class="cargpt-response">${pending?stream(pending.text,s,{paced:true}):stream(response,s)}</p><section class="cargpt-ticket" aria-label="${label} ${booking.status==='cancelled'?'cancellation':'confirmation'}" ${!s.historyMessage&&booking.status==='confirmed'?'data-c3-active-ticket tabindex="-1"':''}><div class="cargpt-ticket-top">${car&&!inspection?`<img src="${e(carImage(car))}" alt="${e(car.model)}">`:''}<div><h2>${label} ${booking.status==='cancelled'?'cancelled':'scheduled'}</h2><p>${e(inspection?[vehicle.year,vehicle.make&&!String(vehicle.model||'').startsWith(vehicle.make)?vehicle.make:'',vehicle.model].filter(Boolean).join(' ')||vehicle.registration||'Your car':[car?.year,car?.model].filter(Boolean).join(' '))}</p>${inspection&&vehicle.registration?`<small>${e(vehicle.registration)}</small>`:''}</div></div><div class="cargpt-ticket-body"><div class="cargpt-ticket-datetime"><div><span>Date</span><strong>${e(dateLabel(bookDate))}</strong></div><div><span>Time</span><strong>${e(bookSlot)}</strong></div></div><div class="cargpt-ticket-location"><div><span>${inspection?'Inspection':'Test drive'} location:</span><strong>${e(location)}</strong>${inspection?'':button('View full address','address',`data-id="${e(car?.id)}"`,'cargpt-text-button')}</div>${inspection?'':`<a class="cargpt-directions" href="${e(directions)}" target="_blank" rel="noopener noreferrer" aria-label="Get directions to ${e(location)}">${icon('arrow-lbow-up-right-filled')}</a>`}</div></div><div class="cargpt-ticket-actions">${button('Cancel','cancel-booking',booking.status==='cancelled'||s.historyMessage?'disabled':'','cargpt-ticket-cancel')}${button('Reschedule','reschedule',s.historyMessage?'disabled':'','cargpt-ticket-reschedule')}</div></section>${inspection&&booking.status==='confirmed'?'<p class="cargpt-response small">Demo inspection · no real appointment reserved</p>':''}${similar}`;
+   const response=s.messages?.filter(m=>m.role==='assistant').at(-1)?.text||'Your test-drive ticket is ready.';
+   return `${identity()}<p class="cargpt-response">${stream(response,s)}</p><div class="cargpt-ticket"><div class="cargpt-ticket-top">${car&&!inspection?`<img src="${e(carImage(car))}" alt="${e(car.model)}">`:''}<div><h2>${label} ${booking.status==='cancelled'?'cancelled':'scheduled'}</h2><p>${e(inspection?[vehicle.year,vehicle.make&&!String(vehicle.model||'').startsWith(vehicle.make)?vehicle.make:'',vehicle.model].filter(Boolean).join(' ')||vehicle.registration||'Your car':[car?.year,car?.model].filter(Boolean).join(' '))}</p>${inspection&&vehicle.registration?`<small>${e(vehicle.registration)}</small>`:''}</div></div><div class="cargpt-ticket-body"><div class="cargpt-ticket-datetime"><div><span>Date</span><strong>${e(dateLabel(bookDate))}</strong></div><div><span>Time</span><strong>${e(bookSlot)}</strong></div></div><div class="cargpt-ticket-location"><div><span>${inspection?'Inspection':'Test drive'} location:</span><strong>${e(location)}</strong>${inspection?'':button('View full address','address',`data-id="${e(car?.id)}"`,'cargpt-text-button')}</div>${inspection?'':`<a class="cargpt-directions" href="${e(directions)}" target="_blank" rel="noopener noreferrer" aria-label="Get directions to ${e(location)}">${icon('arrow-lbow-up-right-filled')}</a>`}</div></div><div class="cargpt-ticket-actions">${button('Cancel','cancel-booking',booking.status==='cancelled'||s.historyMessage?'disabled':'','cargpt-ticket-cancel')}${button('Reschedule','reschedule',s.historyMessage?'disabled':'','cargpt-ticket-reschedule')}</div></div>${!s.historyMessage&&!s.narration?.active?`<strong class="cargpt-question">Anything else I can help you with?</strong>${inspection?'<p class="cargpt-response small">Demo inspection · no real appointment reserved</p>':button('Show me similar cars','similar')}`:''}`;
   }
-  const name=inspection?[vehicle.year,vehicle.make&&!String(vehicle.model||'').startsWith(vehicle.make)?vehicle.make:'',vehicle.model].filter(Boolean).join(' ')||vehicle.registration:[car?.year,car?.model].filter(Boolean).join(' ');
-  const location=inspection?booking.location:car?.location||car?.city;
-  const context=[name,location].filter(Boolean).join(' · ');
-  const picker=renderChatSlotPicker({dates:s.dates,slots:BOOKING_SLOTS,unavailable:BOOKING_UNAVAILABLE,date:booking.date||s.dates?.[0]||'',slot:booking.slot||'',kind:inspection?'inspection':'test-drive',expanded,error:s.error});
-  return (context?`<p class="cargpt-response">${e(context)}</p>`:'')+picker;
+  return renderChatSlotPicker({dates:s.dates,slots:BOOKING_SLOTS,unavailable:BOOKING_UNAVAILABLE,date:booking.date||s.dates?.[0]||'',slot:booking.slot||'',kind:inspection?'inspection':'test-drive',vehicle:inspection?[vehicle.year,vehicle.make&&!String(vehicle.model||'').startsWith(vehicle.make)?vehicle.make:'',vehicle.model].filter(Boolean).join(' ')||vehicle.registration:[car?.year,car?.model].filter(Boolean).join(' '),location:inspection?booking.location:car?.location||car?.city,error:s.error});
  }
  function detail(s){const car=selected(s);if(!car)return '';return `${identity()}<div class="cargpt-detail"><h2>${e(car.year+' '+car.model)}</h2><p>${e(car.variant)}</p><div class="cargpt-detail-badges"><span>${e(car.seller)}</span></div><button type="button" class="cargpt-detail-photo" data-c3-action="source" data-id="${e(car.id)}" aria-label="Open original vehicle listing"><img src="${e(carImage(car))}" alt="${e(car.year+' '+car.model)}"></button><p>${car.km.toLocaleString('en-IN')} km · ${e(car.fuel)} · ${e(car.transmission)}</p><strong class="cargpt-detail-price">₹${car.price.toFixed(2)} lakh${car.originalPriceRupees>car.priceRupees?` <del>₹${(car.originalPriceRupees/100000).toFixed(2)} lakh</del>`:''}</strong>${car.emiMonthlyRupees?`<p class="cargpt-detail-emi">Easy EMI from ₹${car.emiMonthlyRupees.toLocaleString('en-IN')}/month</p>`:''}<div class="cargpt-detail-summary"><strong>Listed in ${e(car.city)}</strong><p>Listed at ${e(car.location||car.city)}. Ask for the final on-road quote.</p></div><h3>In short</h3><p class="cargpt-detail-description">${e(car.year+' '+car.model+' '+car.variant)}. ${e(car.fuel)} ${e(car.transmission.toLowerCase())}, ${car.km.toLocaleString('en-IN')} km.</p><a href="${e(car.listingUrl)}" target="_blank" rel="noopener noreferrer">View original Cars24 listing ↗</a><hr><div class="cargpt-detail-prompts">${button('More images','gallery',`data-id="${e(car.id)}"`)}${button('EMI Options','emi',`data-id="${e(car.id)}"`)}${button('Book Test drive','book',`data-id="${e(car.id)}"`)}${button('Show me similar cars','similar')}</div></div>`;}
  function userMessage(message){if(!messageTimes.has(message.id))messageTimes.set(message.id,new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}));return `<div class="cargpt-user-message" data-c3-message="${e(message.id)}">${message.attachments?.length?`<div class="cargpt-sent-attachments">${message.attachments.map(file=>file.previewUrl?`<img src="${e(file.previewUrl)}" alt="${e(file.name)}">`:`<span>${e(file.name)}</span>`).join('')}</div>`:''}<p>${e(message.text)}</p><small class="cargpt-message-meta">${e(messageTimes.get(message.id))}<span class="cargpt-message-receipt" role="img" aria-label="Sent">${icon('check-outline')}${icon('check-outline')}</span></small></div>`;}
@@ -190,7 +164,7 @@ export function mountCarGPT(root,{session,bridge}) {
    const bookingTurn=['booking','booking-update'].includes(message.kind)&&message.booking&&message.booking.status!=='draft';
    let content='';
    if(message.kind==='service-picker'){if(!current||s.entryContext?.journey!=='all')return '';content=renderCarGPTServicePicker(JOURNEY_SERVICES);}
-   else if(bookingTurn){content=bookingPanel({...s,stage:'confirmation',booking:message.booking,selectedCar:message.booking.car,historyMessage:message.booking.id!==s.booking?.id||message.booking.status!==s.booking?.status,messages:[message],narration:current?s.narration:null},reveal?pending:null);}
+   else if(bookingTurn){content=bookingPanel({...s,stage:'confirmation',booking:message.booking,selectedCar:message.booking.car,historyMessage:message.booking.id!==s.booking?.id||message.booking.status!==s.booking?.status,messages:[message],narration:current?s.narration:null});}
    else if(reveal){content=`${identity()}<p class="cargpt-response">${stream(pending.text,s,{paced:true})}</p>`;}
    else if(isCarResult(message)){
     const groups=resultGroups(message);
@@ -227,7 +201,7 @@ export function mountCarGPT(root,{session,bridge}) {
   if(s.stage==='intro')return welcome();
 
   const ready=!s.narration?.active&&!['speaking','streaming','thinking'].includes(s.phase)&&!pending&&!s.activity&&!s.error;
-  const options=ready?(s.stage==='services'?serviceActions(s.services):s.journeyQuestion?journeyOptions(s.journeyQuestion):actionable(nextActions(s))):'';
+  const options=ready?(s.stage==='services'?serviceActions(s.services):s.journeyQuestion?journeyOptions(s.journeyQuestion):s.searchContext?.engineFilters?prompts():actionable(nextActions(s))):'';
   const hasReply=s.messages.some(m=>m.role==='assistant'&&m.text&&m.text!==introduction);
   const history=s.messages.some(m=>m.text!==introduction)?retainedMessages(s,pending,options):welcome();
   if(s.stage==='gallery'&&selected(s)&&!s.messages.some(m=>m.kind==='gallery'&&m.car?.id===selected(s)?.id)){
@@ -242,9 +216,6 @@ export function mountCarGPT(root,{session,bridge}) {
  function paint(s){
   if(destroyed)return;const previous=snapshot;snapshot=s;view.dataset.stage=s.stage==='intro'?'composer':s.stage;view.dataset.mode=voiceMode?'voice':'text';view.dataset.phase=s.phase;view.dataset.servicePicker=String(choosingService(s));
   const openedPicker=s.stage==='slots'&&(firstPaint||previous.stage!=='slots');
-  const selectedLaterSlot=BOOKING_SLOTS.indexOf(s.booking?.slot)>=CHAT_SLOT_PREVIEW_COUNT;
-  if(openedPicker)expanded=selectedLaterSlot;
-  else if(s.stage==='slots'&&selectedLaterSlot&&s.booking?.slot!==previous.booking?.slot)expanded=true;
   const pending=pendingResult(s);
   const next=markup(s,pending)+(s.provider==='gemini-live'&&s.error&&!voiceMode?`<p class="cargpt-response small" role="status">${e(s.error)}</p>`:'');if(next!==lastMarkup){
    const opening=firstPaint;firstPaint=false;
@@ -278,18 +249,9 @@ export function mountCarGPT(root,{session,bridge}) {
    if(focusedRail)[...feed.querySelectorAll('.cargpt-recommendations')].find(rail=>rail.dataset.c3Rail===focusedRail)?.focus({preventScroll:true});
    const priorUser=previous.messages?.filter(m=>m.role==='user').at(-1)?.id,currentUser=s.messages?.filter(m=>m.role==='user').at(-1)?.id;
    const priorAgent=previous.messages?.filter(m=>m.role==='assistant').at(-1)?.id,currentAgent=s.messages?.filter(m=>m.role==='assistant').at(-1)?.id;
-   const ticket=feed.querySelector('[data-c3-active-ticket]');
-   const confirmed=s.stage==='confirmation'&&ticket&&(opening||previous.booking?.status!=='confirmed'||previous.booking.id!==s.booking.id);
    const anchor=opening?(s.messages?.length>1?feed.querySelector('[data-c3-latest-agent]')||feed.lastElementChild:null):currentUser!==priorUser?[...feed.querySelectorAll('[data-c3-message]')].find(n=>n.dataset.c3Message===String(currentUser)):currentAgent!==priorAgent?(s.stage==='slots'?feed.querySelector('[data-c3-current-widget="slots"]'):feed.querySelector('[data-c3-latest-agent]')):previous.stage!==s.stage?(newWidget?feed.querySelector('[data-c3-current-widget]'):s.stage==='confirmation'?feed.querySelector('[data-c3-latest-agent]'):null):null;
-   if(confirmed){
-    const inset=parseFloat(getComputedStyle(ticket).scrollMarginTop)||0;
-    feed.scrollTop+=ticket.getBoundingClientRect().top-feed.getBoundingClientRect().top-inset;
-   }else if(anchor&&!anchor.hidden)feed.scrollTop=anchor.offsetTop-feed.offsetTop;
+   if(anchor&&!anchor.hidden)feed.scrollTop=anchor.offsetTop-feed.offsetTop;
    else if(followActions&&feed.querySelector('.cargpt-follow-ups'))feed.scrollTop=feed.scrollHeight;
-   const typing=document.activeElement?.matches('.cargpt-composer input');
-   if(ticket&&(focused?.hasAttribute('data-c3-active-ticket')||confirmed&&!opening&&!typing)){
-    ticket.focus({preventScroll:true});
-   }
    if(cardFocus){const card=[...feed.querySelectorAll('car-card[data-c3-car]')].find(node=>node.dataset.c3Car===cardFocus.id&&node.closest('[data-c3-message]')?.dataset.c3Message===cardFocus.message);[...card?.shadowRoot?.querySelectorAll('[data-action]')||[]].find(node=>node.dataset.action===cardFocus.action)?.focus({preventScroll:true});}
    if(focusKey?.action){const target=[...feed.querySelectorAll('[data-c3-action]')].find(n=>n.dataset.c3Action===focusKey.action&&n.dataset.id===focusKey.id&&n.dataset.slot===focusKey.slot&&n.dataset.date===focusKey.date&&n.closest('[data-c3-message]')?.dataset.c3Message===focused?.closest('[data-c3-message]')?.dataset.c3Message);target?.focus({preventScroll:true});}
   }
@@ -301,7 +263,6 @@ export function mountCarGPT(root,{session,bridge}) {
    operationLabel=s.provider==='gemini-live'?'Thinking…':'Finding cars that fit your request…';
   }
   paintOperation(operationLabel);
-  if(s.stage==='slots'&&s.booking?.slot&&s.booking.slot!==previous.booking?.slot)feed.querySelector('[data-c3-action=confirm-booking]')?.scrollIntoView({block:'nearest',behavior:'instant'});
   const handoff=bridge.matches&&session.takeSearchResults?.();if(handoff)queueMicrotask(()=>{if(!destroyed)bridge.matches(handoff);});
   const followReply=feed.scrollHeight-feed.scrollTop-feed.clientHeight<24;
   let grew=false;
@@ -374,7 +335,6 @@ export function mountCarGPT(root,{session,bridge}) {
   else if(a==='select-car')session.selectCar(id);
   else if(a==='book'){date='';slot='';session.beginBooking(id);}
   else if(a==='date'){session.selectDate(hit.dataset.date);}
-  else if(a==='more-slots'){expanded=!expanded;lastMarkup='';paint(snapshot);}
   else if(a==='slot'){session.selectSlot(snapshot.booking?.date||snapshot.dates[0],hit.dataset.slot);}
   else if(a==='confirm-booking'){session.confirmBooking();}
   else if(a==='cancel-booking')session.cancelBooking();
