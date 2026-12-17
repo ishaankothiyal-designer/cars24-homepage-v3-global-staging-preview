@@ -174,3 +174,84 @@
  .journey-context:not([data-contextual-page="all"]) .journey-context-dot>span,
  .journey-context:not([data-contextual-page="all"]) .journey-context-indicator{transition:none}
 }
+
+/* ContextualCard Figma 10325:58057. Source art uses the square main components. */
+.journey-context .contextual-casebook-card {
+  --contextual-border: #dbe5f2;
+  --contextual-ink: #0a1229;
+  --contextual-secondary: #5c7091;
+  --contextual-detail: #f5f5ff;
+  --contextual-alert: #ffede3;
+  --contextual-alert-ink: #6e290a;
+  border-color: var(--contextual-border);
+  border-radius: var(--spacing-16);
+  color: var(--contextual-ink);
+}
+.journey-context .contextual-casebook-card .context-card-head {
+  min-height: 69px;
+  padding: var(--spacing-10) var(--spacing-12);
+}
+.journey-context .contextual-casebook-card .context-card-title {
+  font-weight: var(--font-weight-semibold);
+  line-height: 19px;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+.journey-context .contextual-casebook-card .context-card-subject {
+  color: var(--contextual-secondary);
+  margin-top: var(--spacing-4);
+}
+.journey-context .contextual-casebook-card .contextual-service-icon {
+  display: block;
+  position: relative;
+  width: var(--spacing-40);
+  height: var(--spacing-40);
+  border-radius: var(--spacing-12);
+  background: var(--neutral-50, #fafafa);
+  overflow: hidden;
+}
+.contextual-casebook-card .contextual-service-icon-part {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--w);
+  height: var(--h);
+}
+.journey-context .contextual-casebook-card .contextual-service-icon-part img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.contextual-casebook-card [data-artwork="fastag"] .contextual-service-icon-part {
+  overflow: hidden;
+}
+.journey-context .contextual-casebook-card [data-artwork="fastag"] .contextual-service-icon-part img {
+  position: absolute;
+  top: -47.25%;
+  width: 113.54%;
+  height: auto;
+  max-width: none;
+}
+.journey-context .contextual-casebook-card .context-card-detail {
+  min-height: 42px;
+  background: var(--contextual-detail);
+  color: var(--contextual-ink);
+}
+.journey-context .contextual-casebook-card .context-card-detail.is-alert {
+  background: var(--contextual-alert);
+  color: var(--contextual-alert-ink);
+}
+.journey-context .contextual-casebook-card .context-card-detail.is-alert .context-card-warning {
+  position: relative;
+  isolation: isolate;
+  background: transparent;
+  flex: none;
+}
+.contextual-casebook-card .context-card-warning img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
