@@ -175,39 +175,39 @@
  .journey-context:not([data-contextual-page="all"]) .journey-context-indicator{transition:none}
 }
 
-/* ContextualCard Figma 10325:58057. Source art uses the square main components. */
-.journey-context .contextual-casebook-card {
-  --contextual-border: #dbe5f2;
-  --contextual-ink: #0a1229;
-  --contextual-secondary: #5c7091;
-  --contextual-detail: #f5f5ff;
-  --contextual-alert: #ffede3;
-  --contextual-alert-ink: #6e290a;
-  border-color: var(--contextual-border);
-  border-radius: var(--spacing-16);
-  color: var(--contextual-ink);
+/* Cars24 ContextualCard, Figma 10325:58057. The row minima are measured component dimensions. */
+.journey-context .activity-order-card.context-card.contextual-casebook-card {
+  border: var(--border-width-thin) solid var(--border-primary);
+  border-radius: var(--radius-alt-lg);
+  background: var(--bg-primary);
+  color: var(--text-primary);
 }
 .journey-context .contextual-casebook-card .context-card-head {
   min-height: 69px;
   padding: var(--spacing-10) var(--spacing-12);
 }
+.journey-context .contextual-casebook-card .context-card-copy {
+  gap: var(--spacing-6);
+}
 .journey-context .contextual-casebook-card .context-card-title {
-  font-weight: var(--font-weight-semibold);
-  line-height: 19px;
+  font: var(--font-weight-semibold) var(--size-label-1)/var(--line-height-label-1) var(--font-family-primary);
+  letter-spacing: var(--letter-spacing-label-1);
   white-space: normal;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 .journey-context .contextual-casebook-card .context-card-subject {
-  color: var(--contextual-secondary);
-  margin-top: var(--spacing-4);
+  font: var(--font-weight-regular) var(--size-label-3)/var(--line-height-label-3) var(--font-family-primary);
+  letter-spacing: var(--letter-spacing-label-3);
+  color: var(--text-secondary);
 }
 .journey-context .contextual-casebook-card .contextual-service-icon {
   display: block;
   position: relative;
-  width: var(--spacing-40);
-  height: var(--spacing-40);
-  border-radius: var(--spacing-12);
-  background: var(--neutral-50, #fafafa);
+  flex: none;
+  width: var(--size-40);
+  height: var(--size-40);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-100);
   overflow: hidden;
 }
 .contextual-casebook-card .contextual-service-icon-part {
@@ -221,7 +221,7 @@
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 .contextual-casebook-card [data-artwork="fastag"] .contextual-service-icon-part {
   overflow: hidden;
@@ -235,23 +235,24 @@
 }
 .journey-context .contextual-casebook-card .context-card-detail {
   min-height: 42px;
-  background: var(--contextual-detail);
-  color: var(--contextual-ink);
+  font: var(--font-weight-regular) var(--size-body-2)/var(--line-height-body-2) var(--font-family-primary);
+  letter-spacing: var(--letter-spacing-body-2);
+  background: var(--bg-brand-subtler);
+  color: var(--text-primary);
 }
 .journey-context .contextual-casebook-card .context-card-detail.is-alert {
-  background: var(--contextual-alert);
-  color: var(--contextual-alert-ink);
+  /* Figma composites the Core orange subtle accent at 35% over the card surface. */
+  background: color-mix(in srgb, var(--color-orange-100) calc(var(--opacity-35) * 100%), var(--bg-primary));
+  color: var(--color-orange-800);
+}
+.journey-context .contextual-casebook-card .context-card-chevron {
+  font-size: var(--size-20);
+  color: inherit;
 }
 .journey-context .contextual-casebook-card .context-card-detail.is-alert .context-card-warning {
-  position: relative;
-  isolation: isolate;
-  background: transparent;
   flex: none;
-}
-.contextual-casebook-card .context-card-warning img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: -1;
+  width: var(--size-16);
+  height: var(--size-16);
+  background: var(--icon-warning-bold);
+  mask: url("../assets/contextual-cards/action-needed.svg") center / contain no-repeat;
 }
