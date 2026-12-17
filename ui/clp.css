@@ -490,6 +490,7 @@ body:has(.screen.is-clp) .clp-source-note{display:block;}
 
 .clp-curated-heading,.clp-curated-other{padding:var(--spacing-16);color:var(--text-primary)}
 .clp-curated-heading h2,.clp-curated-other{font-size:var(--font-size-base);font-weight:var(--font-weight-semibold);margin:0}
+.clp-curated-other[data-clp-other-cities]{padding:0;margin-block-end:calc(-1 * var(--spacing-8))}
 .clp-curated-heading p{color:var(--text-secondary);margin:var(--spacing-4) 0 0}
 
 /* Personalised Buy results and the source-designed value proposition */
@@ -696,3 +697,6 @@ button.lw-tile{cursor:pointer}
 .lw-combos>div{display:flex;gap:8px}
 .listing-widget .lw-chip{display:flex;height:28px;flex:none;align-items:center;justify-content:center;text-align:center;font:500 13px/18px Geist,system-ui,sans-serif;padding:0 7px;border:1px solid var(--border-secondary,#cad5e2);border-radius:999px;background:var(--bg-primary,#fff);color:inherit;white-space:nowrap;cursor:pointer}
 .clp-inventory .listing-widget{margin-inline:-12px}
+
+.listing-load-more{display:flex;justify-content:center;padding:12px}
+:is(.bh-root,.clp-source) .listing-load-more button{min-height:44px;padding:0 16px;border:1px solid var(--border-secondary,#cad5e2);border-radius:999px;background:var(--bg-primary,#fff);color:var(--text-brand-base,#4736fe);font-size:13px;font-weight:600}
